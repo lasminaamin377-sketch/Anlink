@@ -1,0 +1,35 @@
+name: build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cadangan ekstrak zip
+        run: |
+          if [ ! -f settings.gradle.kts ]; then
+            Z="$(ls -1t *.zip 2>/dev/null | head -1)"
+            [ -z "$Z" ] && { echo "tidak ada zip"; exit 1; }
+            rm -rf /tmp/x && mkdir /tmp/x && unzip -q "$Z" -d /tmp/x
+            SRC=/tmp/x
+            if [ "$(ls -A /tmp/x | wc -l)" = "1" ] && [ -d "/tmp/x/$(ls -A /tmp/x)" ]; then SRC="/tmp/x/$(ls -A /tmp/x)"; fi
+            rsync -a --exclude='.github/workflows/***' "$SRC"/ ./
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+      - name: Build biner native (NDK + tinyalsa)
+        run: bash native/build.sh
+      - name: Build APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AndroLink-APK
+          path: app/build/outputs/apk/debug/*.apk
